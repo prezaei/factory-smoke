@@ -7,7 +7,7 @@ limits:
 workers:
   - name: manager
     role: manager
-    on: [issue_labeled, cr_opened, manager]
+    on: [issue_labeled, manager]
     max_concurrent: 1
   - name: coder
     role: coder
