@@ -1,0 +1,8 @@
+{
+  "name": "factory-smoke",
+  "version": "1.0.0",
+  "description": "Factory P7 live smoke (throwaway)",
+"scripts": {
+    "test": "node --test"
+  }
+}
