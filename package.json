@@ -4,7 +4,7 @@
   "description": "Factory P7 live smoke (throwaway)",
   "main": "index.js",
   "scripts": {
-    "test": "node probeAppAuth.test.js"
+    "test": "node --test probeAppAuth.test.js"
   },
   "keywords": [],
   "author": "",
