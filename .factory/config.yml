@@ -1,0 +1,19 @@
+version: 1
+settings:
+  label: factory
+  default_model: claude-opus-4-8
+limits:
+  max_concurrent_workers: 3
+workers:
+  - name: manager
+    role: manager
+    on: [issue_labeled, cr_opened, manager]
+    max_concurrent: 1
+  - name: coder
+    role: coder
+    on: [manager, cr_changes_requested]
+    max_concurrent: 2
+  - name: reviewer
+    role: reviewer
+    on: [cr_opened, cr_updated]
+    max_concurrent: 1
