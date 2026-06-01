@@ -19,3 +19,5 @@ workers:
     max_concurrent: 1
 
 # factory smoke: trigger config load 1780294814
+
+# trigger config reload 1780295605
