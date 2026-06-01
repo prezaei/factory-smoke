@@ -17,3 +17,5 @@ workers:
     role: reviewer
     on: [cr_opened, cr_updated]
     max_concurrent: 1
+
+# factory smoke: trigger config load 1780294814
