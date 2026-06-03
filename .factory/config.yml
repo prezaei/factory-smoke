@@ -33,3 +33,4 @@ workers:
 # smoke config reload 1780329546
 
 # cloud-e2e config reload 1780519065
+# cloud-e2e reload (events subscribed) 1780520073
