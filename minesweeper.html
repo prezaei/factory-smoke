@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minesweeper</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #1a1a2e;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: #eee;
+    }
+
+    h1 {
+      font-size: 2rem;
+      letter-spacing: 4px;
+      margin-bottom: 20px;
+      text-transform: uppercase;
+      color: #e94560;
+      text-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+    }
+
+    #game-container {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    #controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .difficulty-btn {
+      padding: 8px 18px;
+      border: 2px solid #0f3460;
+      background: transparent;
+      color: #eee;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+
+    .difficulty-btn:hover, .difficulty-btn.active {
+      background: #0f3460;
+      border-color: #e94560;
+      color: #fff;
+    }
+
+    #status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0f3460;
+      border-radius: 8px;
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      gap: 20px;
+    }
+
+    .stat {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      min-width: 70px;
+    }
+
+    .stat .icon { font-size: 1.3rem; }
+
+    #reset-btn {
+      font-size: 1.5rem;
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.1s;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    #reset-btn:hover { transform: scale(1.2); }
+    #reset-btn:active { transform: scale(0.9); }
+
+    #board {
+      display: inline-grid;
+      gap: 2px;
+      user-select: none;
+    }
+
+    .cell {
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.1s, transform 0.05s;
+      position: relative;
+    }
+
+    .cell.hidden {
+      background: #1e3a5f;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.2);
+    }
+
+    .cell.hidden:hover { background: #2a4d7a; transform: scale(1.05); }
+    .cell.hidden:active { transform: scale(0.95); }
+
+    .cell.revealed {
+      background: #0a1628;
+      cursor: default;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
+    }
+
+    .cell.flagged {
+      background: #1e3a5f;
+      cursor: pointer;
+    }
+
+    .cell.mine-hit {
+      background: #c0392b !important;
+    }
+
+    .cell.mine-revealed {
+      background: #0a1628;
+      cursor: default;
+    }
+
+    /* Number colors */
+    .n1 { color: #4fc3f7; }
+    .n2 { color: #81c784; }
+    .n3 { color: #e57373; }
+    .n4 { color: #7986cb; }
+    .n5 { color: #ff8a65; }
+    .n6 { color: #4dd0e1; }
+    .n7 { color: #f06292; }
+    .n8 { color: #ccc; }
+
+    #message {
+      text-align: center;
+      margin-top: 14px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      min-height: 1.4rem;
+      letter-spacing: 1px;
+    }
+
+    #message.win { color: #81c784; }
+    #message.lose { color: #e57373; }
+
+    #best-times {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: #888;
+      text-align: center;
+    }
+
+    #best-times span { color: #aaa; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Minesweeper</h1>
+  <div id="game-container">
+    <div id="controls">
+      <button class="difficulty-btn active" data-difficulty="beginner">Beginner</button>
+      <button class="difficulty-btn" data-difficulty="intermediate">Intermediate</button>
+      <button class="difficulty-btn" data-difficulty="expert">Expert</button>
+    </div>
+    <div id="status-bar">
+      <div class="stat" id="mine-count">
+        <span class="icon">💣</span>
+        <span id="mines-left">10</span>
+      </div>
+      <button id="reset-btn" title="New Game">🙂</button>
+      <div class="stat" style="justify-content:flex-end" id="timer-display">
+        <span class="icon">⏱</span>
+        <span id="time">0</span>
+      </div>
+    </div>
+    <div id="board"></div>
+    <div id="message"></div>
+    <div id="best-times"></div>
+  </div>
+
+  <script>
+    const DIFFICULTIES = {
+      beginner:     { rows: 9,  cols: 9,  mines: 10 },
+      intermediate: { rows: 16, cols: 16, mines: 40 },
+      expert:       { rows: 16, cols: 30, mines: 99 },
+    };
+
+    const NUMBER_CLASSES = ['', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8'];
+
+    let state = {
+      difficulty: 'beginner',
+      rows: 0, cols: 0, mines: 0,
+      board: [],       // 2D array of cell objects
+      gameStatus: 'idle',   // idle | playing | won | lost
+      firstClick: true,
+      flagCount: 0,
+      revealedCount: 0,
+      timerInterval: null,
+      elapsedSeconds: 0,
+      bestTimes: JSON.parse(localStorage.getItem('ms_bestTimes') || '{}'),
+    };
+
+    // ── Initialization ──────────────────────────────────────────────────────────
+
+    function initGame(difficulty) {
+      clearInterval(state.timerInterval);
+      const cfg = DIFFICULTIES[difficulty];
+      state.difficulty = difficulty;
+      state.rows = cfg.rows;
+      state.cols = cfg.cols;
+      state.mines = cfg.mines;
+      state.gameStatus = 'idle';
+      state.firstClick = true;
+      state.flagCount = 0;
+      state.revealedCount = 0;
+      state.elapsedSeconds = 0;
+
+      // Build empty board
+      state.board = [];
+      for (let r = 0; r < state.rows; r++) {
+        state.board[r] = [];
+        for (let c = 0; c < state.cols; c++) {
+          state.board[r][c] = { mine: false, revealed: false, flagged: false, adjacent: 0 };
+        }
+      }
+
+      updateTimer();
+      updateMineCounter();
+      updateMessage('');
+      renderBoard();
+      document.getElementById('reset-btn').textContent = '🙂';
+      updateBestTimes();
+    }
+
+    function placeMines(safeRow, safeCol) {
+      // Guarantee the first click and its neighbours are safe
+      const safe = new Set();
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = safeRow + dr, nc = safeCol + dc;
+          if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
+            safe.add(nr * state.cols + nc);
+          }
+        }
+      }
+
+      let placed = 0;
+      while (placed < state.mines) {
+        const idx = Math.floor(Math.random() * state.rows * state.cols);
+        if (safe.has(idx)) continue;
+        const r = Math.floor(idx / state.cols), c = idx % state.cols;
+        if (!state.board[r][c].mine) {
+          state.board[r][c].mine = true;
+          placed++;
+        }
+      }
+
+      // Compute adjacency counts
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          if (state.board[r][c].mine) continue;
+          state.board[r][c].adjacent = countAdjacentMines(r, c);
+        }
+      }
+    }
+
+    function countAdjacentMines(r, c) {
+      let count = 0;
+      forEachNeighbour(r, c, (nr, nc) => { if (state.board[nr][nc].mine) count++; });
+      return count;
+    }
+
+    function forEachNeighbour(r, c, fn) {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
+            fn(nr, nc);
+          }
+        }
+      }
+    }
+
+    // ── Rendering ───────────────────────────────────────────────────────────────
+
+    function renderBoard() {
+      const board = document.getElementById('board');
+      board.style.gridTemplateColumns = `repeat(${state.cols}, 32px)`;
+      board.innerHTML = '';
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          const btn = document.createElement('button');
+          btn.className = 'cell';
+          btn.dataset.r = r;
+          btn.dataset.c = c;
+          btn.addEventListener('click', onLeftClick);
+          btn.addEventListener('contextmenu', onRightClick);
+          board.appendChild(btn);
+          renderCell(r, c, btn);
+        }
+      }
+    }
+
+    function renderCell(r, c, el) {
+      const cell = state.board[r][c];
+      el = el || document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+      if (!el) return;
+
+      el.className = 'cell';
+      el.textContent = '';
+
+      if (!cell.revealed) {
+        el.classList.add(cell.flagged ? 'flagged' : 'hidden');
+        el.textContent = cell.flagged ? '🚩' : '';
+        return;
+      }
+
+      // Revealed
+      if (cell.mine) {
+        el.classList.add(cell.hitMine ? 'mine-hit' : 'mine-revealed');
+        el.textContent = '💣';
+        return;
+      }
+
+      el.classList.add('revealed');
+      if (cell.adjacent > 0) {
+        el.classList.add(NUMBER_CLASSES[cell.adjacent]);
+        el.textContent = cell.adjacent;
+      }
+    }
+
+    // ── Input Handling ──────────────────────────────────────────────────────────
+
+    function onLeftClick(e) {
+      e.preventDefault();
+      if (state.gameStatus === 'won' || state.gameStatus === 'lost') return;
+
+      const r = +e.currentTarget.dataset.r;
+      const c = +e.currentTarget.dataset.c;
+      const cell = state.board[r][c];
+
+      if (cell.flagged || cell.revealed) return;
+
+      if (state.firstClick) {
+        state.firstClick = false;
+        placeMines(r, c);
+        startTimer();
+        state.gameStatus = 'playing';
+      }
+
+      reveal(r, c);
+      checkWin();
+    }
+
+    function onRightClick(e) {
+      e.preventDefault();
+      if (state.gameStatus === 'won' || state.gameStatus === 'lost') return;
+
+      const r = +e.currentTarget.dataset.r;
+      const c = +e.currentTarget.dataset.c;
+      const cell = state.board[r][c];
+
+      if (cell.revealed) return;
+
+      cell.flagged = !cell.flagged;
+      state.flagCount += cell.flagged ? 1 : -1;
+      renderCell(r, c);
+      updateMineCounter();
+    }
+
+    function reveal(r, c) {
+      const cell = state.board[r][c];
+      if (cell.revealed || cell.flagged) return;
+
+      cell.revealed = true;
+      state.revealedCount++;
+
+      if (cell.mine) {
+        cell.hitMine = true;
+        state.gameStatus = 'lost';
+        revealAllMines(r, c);
+        clearInterval(state.timerInterval);
+        document.getElementById('reset-btn').textContent = '😵';
+        updateMessage('Game Over! 💥', 'lose');
+        return;
+      }
+
+      renderCell(r, c);
+
+      // Flood-fill for empty cells
+      if (cell.adjacent === 0) {
+        forEachNeighbour(r, c, (nr, nc) => reveal(nr, nc));
+      }
+    }
+
+    function revealAllMines(hitR, hitC) {
+      for (let r = 0; r < state.rows; r++) {
+        for (let c = 0; c < state.cols; c++) {
+          const cell = state.board[r][c];
+          if (cell.mine && !(r === hitR && c === hitC)) {
+            cell.revealed = true;
+          }
+          if (cell.flagged && !cell.mine) {
+            // wrong flag — mark it
+            cell.revealed = true;
+            cell.wrongFlag = true;
+          }
+          renderCell(r, c);
+        }
+      }
+    }
+
+    function checkWin() {
+      if (state.gameStatus !== 'playing') return;
+      const safeCells = state.rows * state.cols - state.mines;
+      if (state.revealedCount >= safeCells) {
+        state.gameStatus = 'won';
+        clearInterval(state.timerInterval);
+        document.getElementById('reset-btn').textContent = '😎';
+        updateMessage('You Win! 🎉', 'win');
+        saveBestTime();
+        // Auto-flag remaining mines
+        for (let r = 0; r < state.rows; r++) {
+          for (let c = 0; c < state.cols; c++) {
+            if (state.board[r][c].mine && !state.board[r][c].flagged) {
+              state.board[r][c].flagged = true;
+              state.flagCount++;
+              renderCell(r, c);
+            }
+          }
+        }
+        updateMineCounter();
+      }
+    }
+
+    // ── Timer ───────────────────────────────────────────────────────────────────
+
+    function startTimer() {
+      state.elapsedSeconds = 0;
+      clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        state.elapsedSeconds++;
+        updateTimer();
+      }, 1000);
+    }
+
+    function updateTimer() {
+      document.getElementById('time').textContent = Math.min(state.elapsedSeconds, 999);
+    }
+
+    // ── UI Updates ──────────────────────────────────────────────────────────────
+
+    function updateMineCounter() {
+      const left = state.mines - state.flagCount;
+      document.getElementById('mines-left').textContent = Math.max(-99, left);
+    }
+
+    function updateMessage(text, cls = '') {
+      const el = document.getElementById('message');
+      el.textContent = text;
+      el.className = cls;
+    }
+
+    function saveBestTime() {
+      const d = state.difficulty;
+      if (!state.bestTimes[d] || state.elapsedSeconds < state.bestTimes[d]) {
+        state.bestTimes[d] = state.elapsedSeconds;
+        localStorage.setItem('ms_bestTimes', JSON.stringify(state.bestTimes));
+        updateBestTimes();
+      }
+    }
+
+    function updateBestTimes() {
+      const el = document.getElementById('best-times');
+      const entries = Object.entries(state.bestTimes)
+        .map(([d, t]) => `${d.charAt(0).toUpperCase() + d.slice(1)}: <span>${t}s</span>`)
+        .join(' &nbsp;|&nbsp; ');
+      el.innerHTML = entries ? 'Best: ' + entries : '';
+    }
+
+    // ── Event Wiring ────────────────────────────────────────────────────────────
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      initGame(state.difficulty);
+    });
+
+    document.querySelectorAll('.difficulty-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.difficulty-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        initGame(btn.dataset.difficulty);
+      });
+    });
+
+    // Prevent context menu on the board
+    document.getElementById('board').addEventListener('contextmenu', e => e.preventDefault());
+
+    // ── Boot ────────────────────────────────────────────────────────────────────
+    initGame('beginner');
+  </script>
+</body>
+</html>
