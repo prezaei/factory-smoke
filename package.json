@@ -1,0 +1,12 @@
+{
+  "name": "factory-worker-60060b44-ef52-4e9e-8eda-639843840bce",
+  "version": "1.0.0",
+  "description": "Factory P7 live smoke (throwaway)",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test probeAppAuth.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
